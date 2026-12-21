@@ -15,25 +15,45 @@ profiles, joined_chats = {}, {}
 telegram = TelegramVoiceAdapter()
 
 # Serve the built frontend (frontend/dist) from this app so / does not 404.
-DIST_DIR = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+# Search several locations: env var override, source-relative, and CWD-relative
+# (Docker/VM layouts where the repo is copied differently).
+def _find_dist():
+    candidates = []
+    env_dir = os.getenv("FRONTEND_DIST_DIR", "").strip()
+    if env_dir:
+        candidates.append(Path(env_dir))
+    here = Path(__file__).resolve()  # backend/app/main.py
+    candidates += [here.parent.parent.parent / "frontend" / "dist",   # <repo>/frontend/dist
+                   here.parent.parent / "frontend" / "dist",          # backend/../frontend/dist (copied layout)
+                   here.parent.parent / "dist",                       # backend/dist (copied layout)
+                   Path.cwd() / "frontend" / "dist",
+                   Path.cwd() / "dist",
+                   Path.cwd()]                                        # dist mounted at working dir
+    for c in candidates:
+        if (c / "index.html").is_file():
+            return c.resolve()
+    return None
 
-@app.get("/", include_in_schema=False)
-def index():
-    index_file = DIST_DIR / "index.html"
-    if index_file.exists():
-        return FileResponse(index_file)
-    return {"ok": True, "message": "API running. Build the frontend (cd frontend && npm run build) to serve the panel here.", "docs": "/docs"}
+DIST_DIR = _find_dist()
 
-if DIST_DIR.exists() and (DIST_DIR / "index.html").exists():
+if DIST_DIR:
     # Serve hashed assets (js/css) from the built frontend.
     app.mount("/assets", StaticFiles(directory=DIST_DIR / "assets"), name="assets")
 
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(DIST_DIR / "index.html")
+
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa_fallback(full_path: str):
-        candidate = DIST_DIR / full_path
-        if full_path and candidate.is_file():
+        candidate = (DIST_DIR / full_path).resolve()
+        if full_path and candidate.is_file() and str(candidate).startswith(str(DIST_DIR)):
             return FileResponse(candidate)
         return FileResponse(DIST_DIR / "index.html")
+else:
+    @app.get("/", include_in_schema=False)
+    def index():
+        return {"ok": True, "message": "Frontend build not found. Run: cd frontend && npm install && npm run build (or set FRONTEND_DIST_DIR to the built dist folder).", "docs": "/docs"}
 
 @app.get("/api/health")
 def health():
