@@ -1,0 +1,7 @@
+node_modules/
+backend/.venv/
+backend/voice_samples/
+backend/.env
+frontend/.env
+__pycache__/
+*.pyc
