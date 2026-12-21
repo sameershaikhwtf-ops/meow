@@ -44,12 +44,8 @@ if DIST_DIR:
     def index():
         return FileResponse(DIST_DIR / "index.html")
 
-    @app.get("/{full_path:path}", include_in_schema=False)
-    def spa_fallback(full_path: str):
-        candidate = (DIST_DIR / full_path).resolve()
-        if full_path and candidate.is_file() and str(candidate).startswith(str(DIST_DIR)):
-            return FileResponse(candidate)
-        return FileResponse(DIST_DIR / "index.html")
+    # NOTE: the SPA catch-all is registered at the BOTTOM of this file (after
+    # all /api routes) so it never shadows API endpoints like /api/health.
 else:
     @app.get("/", include_in_schema=False)
     def index():
@@ -121,3 +117,12 @@ async def voice_stream(ws: WebSocket):
     except Exception as exc:
         try: await ws.send_text(json.dumps({"type":"error","message":str(exc)})); await ws.close(code=1011)
         except Exception: pass
+
+# --- SPA catch-all: MUST stay after all /api routes so it never shadows them ---
+if DIST_DIR:
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str):
+        candidate = (DIST_DIR / full_path).resolve()
+        if full_path and candidate.is_file() and str(candidate).startswith(str(DIST_DIR)):
+            return FileResponse(candidate)
+        return FileResponse(DIST_DIR / "index.html")
