@@ -1,0 +1,13 @@
+services:
+  panel:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file:
+      - backend/.env
+    volumes:
+      - voice-samples:/app/backend/voice_samples
+    restart: unless-stopped
+
+volumes:
+  voice-samples:

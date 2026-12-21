@@ -18,9 +18,23 @@ To complete live operation, configure:
 
 Only use a reference voice that you own or have explicit permission to use. Tell listeners when an AI-converted voice is being used; don't use it to mislead people about who is speaking.
 
-## Run
+## Run (one command)
 
-### Backend
+### Docker / VM (recommended)
+```bash
+docker compose up -d --build
+```
+Panel opens at http://<VM-IP>:8080 — frontend build and backend both handled automatically.
+
+### Without Docker
+```bash
+# Linux/VM
+bash start.sh
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File start.ps1
+```
+
+### Manual (backend only)
 ```bash
 cd backend
 python -m venv .venv
